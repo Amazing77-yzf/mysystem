@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  :root {
+    --bg: #0f0f14;
+    --surface: #1a1a24;
+    --text: #e8e8f0;
+    --text-dim: #8888a0;
+    --work: #ff5252;
+    --work-glow: rgba(255, 82, 82, 0.25);
+    --short-break: #4caf50;
+    --short-break-glow: rgba(76, 175, 80, 0.25);
+    --long-break: #448aff;
+    --long-break-glow: rgba(68, 138, 255, 0.25);
+    --ring-bg: #252535;
+    --btn-bg: #252535;
+    --btn-hover: #303048;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  /* ---- Mode tabs ---- */
+  .mode-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border-radius: 28px;
+    padding: 4px;
+  }
+
+  .mode-tab {
+    padding: 8px 20px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+
+  .mode-tab.active {
+    background: var(--ring-bg);
+    color: var(--text);
+  }
+
+  /* ---- Timer ring ---- */
+  .ring-container {
+    position: relative;
+    width: 300px;
+    height: 300px;
+  }
+
+  .ring-svg {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.95s linear, stroke 0.5s ease;
+  }
+
+  .ring-progress.work { stroke: var(--work); }
+  .ring-progress.shortBreak { stroke: var(--short-break); }
+  .ring-progress.longBreak { stroke: var(--long-break); }
+
+  /* Glow */
+  .ring-glow {
+    fill: none;
+    stroke-width: 16;
+    stroke-linecap: round;
+    opacity: 0.20;
+    filter: blur(6px);
+    transition: stroke-dashoffset 0.95s linear, stroke 0.5s ease;
+  }
+
+  .ring-glow.work { stroke: var(--work); }
+  .ring-glow.shortBreak { stroke: var(--short-break); }
+  .ring-glow.longBreak { stroke: var(--long-break); }
+
+  .timer-display {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .time {
+    font-size: 64px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+
+  .time-label {
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ---- Controls ---- */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    background: var(--btn-bg);
+    color: var(--text);
+  }
+
+  .btn:hover { background: var(--btn-hover); transform: scale(1.05); }
+  .btn:active { transform: scale(0.95); }
+
+  .btn-play {
+    width: 68px;
+    height: 68px;
+    font-size: 28px;
+  }
+
+  .btn-play.work { background: var(--work); color: #fff; }
+  .btn-play.work:hover { background: #ff6e6e; box-shadow: 0 0 24px var(--work-glow); }
+
+  .btn-play.shortBreak { background: var(--short-break); color: #fff; }
+  .btn-play.shortBreak:hover { background: #66bb6a; box-shadow: 0 0 24px var(--short-break-glow); }
+
+  .btn-play.longBreak { background: var(--long-break); color: #fff; }
+  .btn-play.longBreak:hover { background: #5c9cff; box-shadow: 0 0 24px var(--long-break-glow); }
+
+  .btn-secondary {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .btn svg { width: 24px; height: 24px; fill: currentColor; }
+  .btn-play svg { width: 30px; height: 30px; }
+  .btn-secondary svg { width: 20px; height: 20px; }
+
+  /* ---- Session dots ---- */
+  .sessions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .session-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ring-bg);
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+
+  .session-dot.done {
+    background: var(--work);
+    box-shadow: 0 0 8px var(--work-glow);
+  }
+
+  /* ---- Stats ---- */
+  .stats {
+    font-size: 13px;
+    color: var(--text-dim);
+    text-align: center;
+  }
+
+  .stats strong {
+    color: var(--text);
+    font-size: 16px;
+  }
+
+  /* ---- Responsive ---- */
+  @media (max-width: 400px) {
+    .ring-container { width: 250px; height: 250px; }
+    .time { font-size: 52px; }
+    .btn-play { width: 58px; height: 58px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Mode tabs -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="work">🍅 专注</button>
+    <button class="mode-tab" data-mode="shortBreak">☕ 短休息</button>
+    <button class="mode-tab" data-mode="longBreak">🌿 长休息</button>
+  </div>
+
+  <!-- Timer ring -->
+  <div class="ring-container">
+    <svg class="ring-svg" viewBox="0 0 200 200">
+      <defs>
+        <filter id="glow-blur">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="3" />
+        </filter>
+      </defs>
+      <circle class="ring-bg" cx="100" cy="100" r="92" />
+      <circle class="ring-glow work" cx="100" cy="100" r="92"
+              stroke-dasharray="578" stroke-dashoffset="0"
+              filter="url(#glow-blur)" />
+      <circle class="ring-progress work" cx="100" cy="100" r="92"
+              stroke-dasharray="578" stroke-dashoffset="0" />
+    </svg>
+    <div class="timer-display">
+      <span class="time">25:00</span>
+      <span class="time-label">专注</span>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-secondary" id="btnReset" title="重置">
+      <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+    </button>
+    <button class="btn btn-play work" id="btnPlay" title="开始">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="btn btn-secondary" id="btnSkip" title="跳过">
+      <svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
+    </button>
+  </div>
+
+  <!-- Session dots -->
+  <div class="sessions" id="sessionDots">
+    <span class="session-dot"></span>
+    <span class="session-dot"></span>
+    <span class="session-dot"></span>
+    <span class="session-dot"></span>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    今日完成 <strong id="todayCount">0</strong> 个番茄
+  </div>
+</div>
+
+<script>
+// ============ Constants ============
+const MODES = {
+  work:      { label: '专注', time: 25 * 60, color: 'work' },
+  shortBreak: { label: '短休息', time: 5 * 60, color: 'shortBreak' },
+  longBreak:  { label: '长休息', time: 15 * 60, color: 'longBreak' },
+};
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 92; // ~578.05
+
+// ============ State ============
+let state     = 'idle';   // idle | running | paused
+let mode      = 'work';
+let timeLeft  = MODES.work.time;
+let sessions  = 0;        // completed work sessions (0-3)
+let timerId   = null;
+let todayDate = new Date().toDateString();
+let todayDone = 0;
+
+// ============ DOM refs ============
+const elTime      = document.querySelector('.time');
+const elLabel     = document.querySelector('.time-label');
+const elRing      = document.querySelector('.ring-progress');
+const elGlow      = document.querySelector('.ring-glow');
+const elBtnPlay   = document.getElementById('btnPlay');
+const elBtnReset  = document.getElementById('btnReset');
+const elBtnSkip   = document.getElementById('btnSkip');
+const elDots      = document.querySelectorAll('.session-dot');
+const elTabs      = document.querySelectorAll('.mode-tab');
+const elToday     = document.getElementById('todayCount');
+
+// ============ Audio ============
+let audioCtx = null;
+
+function playChime() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    // Three-note ascending chime: C5 → E5 → G5
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, now + i * 0.15);
+      gain.gain.linearRampToValueAtTime(0.3, now + i * 0.15 + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.5);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now + i * 0.15);
+      osc.stop(now + i * 0.15 + 0.5);
+    });
+  } catch (_) { /* audio not available */ }
+}
+
+// ============ Notifications ============
+function notify(title, body) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '🍅' });
+  } else if (Notification.permission === 'default') {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') new Notification(title, { body, icon: '🍅' });
+    });
+  }
+}
+
+// ============ Display ============
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function updateDisplay() {
+  // Time text
+  elTime.textContent = formatTime(timeLeft);
+
+  // Ring progress
+  const total = MODES[mode].time;
+  const progress = timeLeft / total;
+  const offset = RING_CIRCUMFERENCE * (1 - progress);
+
+  elRing.setAttribute('stroke-dasharray', RING_CIRCUMFERENCE);
+  elRing.setAttribute('stroke-dashoffset', offset);
+  elRing.className = 'ring-progress ' + MODES[mode].color;
+
+  elGlow.setAttribute('stroke-dasharray', RING_CIRCUMFERENCE);
+  elGlow.setAttribute('stroke-dashoffset', offset);
+  elGlow.className = 'ring-glow ' + MODES[mode].color;
+
+  // Label
+  elLabel.textContent = MODES[mode].label;
+
+  // Play button style
+  elBtnPlay.className = 'btn btn-play ' + MODES[mode].color;
+
+  // Tab active
+  elTabs.forEach(t => {
+    t.classList.toggle('active', t.dataset.mode === mode);
+  });
+
+  // Session dots
+  elDots.forEach((dot, i) => {
+    dot.classList.toggle('done', i < sessions);
+  });
+
+  // Today count
+  elToday.textContent = todayDone;
+
+  // Page title
+  if (state === 'running') {
+    document.title = `${formatTime(timeLeft)} - ${MODES[mode].label} | 番茄钟`;
+  } else {
+    document.title = '🍅 番茄钟';
+  }
+
+  // Play button icon
+  const playIcon = state === 'running'
+    ? '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  elBtnPlay.innerHTML = playIcon;
+}
+
+// ============ Timer logic ============
+function tick() {
+  if (timeLeft > 0) {
+    timeLeft--;
+    updateDisplay();
+    saveState();
+  } else {
+    completeSession();
+  }
+}
+
+function completeSession() {
+  clearInterval(timerId);
+  timerId = null;
+  state = 'idle';
+
+  if (mode === 'work') {
+    // Just finished a work session
+    sessions++;
+    todayDone++;
+    saveToday();
+
+    if (sessions >= 4) {
+      sessions = 0;
+      switchMode('longBreak');
+    } else {
+      switchMode('shortBreak');
+    }
+    notify('🍅 专注完成！', '休息一下吧~');
+  } else {
+    // Just finished a break
+    switchMode('work');
+    notify('☕ 休息结束！', '开始新的番茄吧~');
+  }
+
+  playChime();
+  updateDisplay();
+  saveState();
+
+  // Auto-start next session
+  start();
+}
+
+function start() {
+  if (state === 'running') {
+    // Pause
+    clearInterval(timerId);
+    timerId = null;
+    state = 'paused';
+  } else {
+    // Start or resume
+    if (state === 'idle') {
+      timeLeft = MODES[mode].time;
+    }
+    state = 'running';
+    timerId = setInterval(tick, 1000);
+  }
+  updateDisplay();
+  saveState();
+}
+
+function reset() {
+  clearInterval(timerId);
+  timerId = null;
+  state = 'idle';
+  timeLeft = MODES[mode].time;
+  updateDisplay();
+  saveState();
+}
+
+function skip() {
+  clearInterval(timerId);
+  timerId = null;
+  state = 'idle';
+  completeSession();
+}
+
+function switchMode(newMode) {
+  mode = newMode;
+  timeLeft = MODES[mode].time;
+  updateDisplay();
+}
+
+// ============ Persistence ============
+function saveState() {
+  const data = {
+    state,
+    mode,
+    timeLeft,
+    sessions,
+    savedAt: Date.now(),
+  };
+  localStorage.setItem('pomodoro-state', JSON.stringify(data));
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('pomodoro-state');
+    if (!raw) return;
+    const data = JSON.parse(raw);
+
+    // Only restore if saved within the last 24 hours
+    if (Date.now() - data.savedAt > 24 * 3600 * 1000) return;
+
+    mode = data.mode || 'work';
+    sessions = data.sessions || 0;
+
+    if (data.state === 'running') {
+      // Calculate elapsed time since save
+      const elapsed = Math.floor((Date.now() - data.savedAt) / 1000);
+      timeLeft = Math.max(0, (data.timeLeft || MODES[mode].time) - elapsed);
+      if (timeLeft > 0) {
+        state = 'idle'; // start paused after restore
+      } else {
+        timeLeft = MODES[mode].time;
+        state = 'idle';
+      }
+    } else {
+      timeLeft = data.timeLeft || MODES[mode].time;
+      state = 'idle';
+    }
+  } catch (_) {
+    // Corrupt data, use defaults
+    state = 'idle';
+  }
+}
+
+function saveToday() {
+  const data = { date: todayDate, count: todayDone };
+  localStorage.setItem('pomodoro-today', JSON.stringify(data));
+}
+
+function loadToday() {
+  try {
+    const raw = localStorage.getItem('pomodoro-today');
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.date === todayDate) {
+      todayDone = data.count;
+    }
+  } catch (_) {}
+}
+
+// ============ Event listeners ============
+elBtnPlay.addEventListener('click', start);
+elBtnReset.addEventListener('click', reset);
+elBtnSkip.addEventListener('click', skip);
+
+elTabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    if (state === 'running') {
+      if (!confirm('切换模式将重置当前计时，确定吗？')) return;
+      clearInterval(timerId);
+      timerId = null;
+      state = 'idle';
+    }
+    switchMode(tab.dataset.mode);
+    saveState();
+  });
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  switch (e.code) {
+    case 'Space':
+      e.preventDefault();
+      start();
+      break;
+    case 'KeyR':
+      reset();
+      break;
+    case 'KeyS':
+      skip();
+      break;
+  }
+});
+
+// ============ Init ============
+loadToday();
+loadState();
+updateDisplay();
+</script>
+
+</body>
+</html>
